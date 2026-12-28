@@ -5,13 +5,14 @@ import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/fireb
 // 1. Firebase 설정 (기존 본인 프로젝트 값으로 채워 넣으세요!)
 // ==========================================
 const firebaseConfig = {
-  apiKey: "",
-  authDomain: "",
-  projectId: "",
-  storageBucket: "",
-  messagingSenderId: "",
-  appId: ""
+  apiKey: "AIzaSyDA6XSXA702yVcgcANdVl1I_gBIA3NBN2g",
+  authDomain: "alldaylog.firebaseapp.com",
+  projectId: "alldaylog",
+  storageBucket: "alldaylog.firebasestorage.app",
+  messagingSenderId: "181783193044",
+  appId: "1:181783193044:web:f097ce4967aa91ca906241",
 };
+
 
 const DOC_REF_PATH = ["users", "personal_2027"];
 let db = null;
