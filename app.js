@@ -10,9 +10,8 @@ const firebaseConfig = {
   projectId: "alldaylog",
   storageBucket: "alldaylog.firebasestorage.app",
   messagingSenderId: "181783193044",
-  appId: "1:181783193044:web:f097ce4967aa91ca906241",
+  appId: "1:181783193044:web:f097ce4967aa91ca906241"
 };
-
 
 const DOC_REF_PATH = ["users", "personal_2027"];
 let db = null;
