@@ -24,6 +24,7 @@ let useFirebase = Boolean(firebaseConfig.apiKey && firebaseConfig.projectId);
 // ==========================================
 function createDefaultData() {
   return {
+    lastUpdated: "",
     mandalart: {
       centerGoal: "2027 나만의 한 해",
       goals: Array.from({ length: 8 }, (_, i) => ({
@@ -62,6 +63,26 @@ function getTodayStr() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+function getDayOfWeek(dateObj) {
+  const days = ["일", "월", "화", "수", "목", "금", "토"];
+  return days[dateObj.getDay()];
+}
+
+function getTodayWithDay() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}(${getDayOfWeek(d)})`;
+}
+
+function getNowTimestamp() {
+  const d = new Date();
+  const hh = String(d.getHours()).padStart(2, "0");
+  const mm = String(d.getMinutes()).padStart(2, "0");
+  return `${getTodayWithDay()} ${hh}:${mm}`;
+}
+
 function get2027DDay() {
   const now = new Date();
   const end = new Date("2027-12-31T23:59:59");
@@ -97,6 +118,7 @@ async function initStorage() {
 }
 
 async function saveData() {
+  state.lastUpdated = getNowTimestamp(); // <-- 이 줄 추가
   localStorage.setItem("moaduda_data", JSON.stringify(state));
   if (useFirebase && db) {
     try {
@@ -142,7 +164,8 @@ function renderAll() {
 
 // [페이지 0] 홈
 function renderHome() {
-  document.getElementById("home-today-text").textContent = `오늘: ${getTodayStr()}`;
+  const lastText = state.lastUpdated ? ` · 마지막 수정: ${state.lastUpdated}` : " · 마지막 수정: 기록 없음";
+  document.getElementById("home-today-text").textContent = `오늘: ${getTodayWithDay()}${lastText}`;
   document.getElementById("home-dday").textContent = get2027DDay();
 
   const { doneCount, totalCount, percent } = getMandalartStats();
