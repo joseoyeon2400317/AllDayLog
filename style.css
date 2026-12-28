@@ -22,6 +22,7 @@ body {
   background: var(--bg);
   color: var(--text);
   line-height: 1.5;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .app-shell { display: flex; min-height: 100vh; }
@@ -197,17 +198,42 @@ input, textarea {
 .modal-box { background: var(--surface); border-radius: var(--radius); padding: 24px; max-width: 420px; width: 100%; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 
-/* 모바일 반응형 */
+/* 모바일 반응형 (아이폰 Safe Area 대응) */
 @media (max-width: 768px) {
   .app-shell { flex-direction: column; }
+
   .nav-bar {
-    position: fixed; bottom: 0; left: 0; right: 0; top: auto;
-    width: 100%; height: auto; flex-direction: row; padding: 8px;
-    border-right: none; border-top: 1px solid var(--border); z-index: 100;
+    position: fixed;
+    bottom: 0; left: 0; right: 0; top: auto;
+    width: 100%;
+    height: auto;
+    flex-direction: row;
+    /* 하단 홈 바(가로줄) 위로 버튼이 깔끔하게 올라오도록 여백 추가 */
+    padding: 10px 8px calc(12px + env(safe-area-inset-bottom));
+    border-right: none;
+    border-top: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    z-index: 100;
   }
+
   .nav-brand, .nav-footer { display: none; }
-  .nav-links { flex-direction: row; justify-content: space-around; width: 100%; }
-  .nav-btn { text-align: center; padding: 8px 6px; font-size: 0.76rem; }
-  .main-content { padding: 16px 16px 84px; }
+  .nav-links { flex-direction: row; justify-content: space-around; width: 100%; gap: 2px; }
+  .nav-btn {
+    text-align: center;
+    padding: 10px 4px;
+    font-size: 0.78rem;
+    flex: 1;
+  }
+
+  .main-content {
+    /* 상단 노치/다이나믹 아일랜드 및 흐림 영역을 피해서 본문이 시작되도록 여백 추가 */
+    padding-top: calc(20px + env(safe-area-inset-top));
+    padding-left: calc(16px + env(safe-area-inset-left));
+    padding-right: calc(16px + env(safe-area-inset-right));
+    padding-bottom: calc(96px + env(safe-area-inset-bottom));
+  }
+
   .mandalart-layout, .split-layout { grid-template-columns: 1fr; }
 }
