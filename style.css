@@ -92,7 +92,7 @@ body {
 .card-value { font-size: 1.4rem; }
 .card-sub { font-size: 0.8rem; color: var(--primary); }
 
-/* 버튼 & 입력 (체크박스는 width: 100%에서 제외!) */
+/* 버튼 & 입력 (체크박스는 width: 100%에서 제외) */
 input:not([type="checkbox"]), textarea {
   width: 100%;
   padding: 10px 12px;
@@ -108,7 +108,7 @@ input[type="checkbox"] {
   cursor: pointer;
   accent-color: var(--primary);
 }
-.input-row { margin: 12px 0; display: flex; flex-direction: column; gap: 6px; }
+.input-row { margin: 10px 0; display: flex; flex-direction: column; gap: 6px; }
 .add-row { display: flex; gap: 8px; margin-bottom: 12px; }
 .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 .primary-btn, .secondary-btn, .danger-btn, .danger-outline-btn, .icon-btn {
@@ -212,6 +212,47 @@ input[type="checkbox"] {
 .badge-low { background: var(--danger); color: #fff; padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; margin-left: 6px; }
 .qty-ctrl { display: flex; align-items: center; gap: 8px; }
 
+/* 바디케어 */
+.timer-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.timer-card {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+  background: #fafaf8;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.timer-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.timer-elapsed { font-size: 1.15rem; font-weight: 800; color: var(--primary); }
+.timer-best { font-size: 0.8rem; color: var(--muted); }
+.timer-note-row { display: flex; gap: 6px; }
+.grooming-list { display: flex; flex-direction: column; gap: 10px; }
+.grooming-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.diet-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.diet-timeline { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+.diet-entry {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  background: #fafaf8;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+.diet-entry-meta { font-size: 0.9rem; font-weight: 700; margin-bottom: 4px; }
+.diet-entry-memo { font-size: 0.88rem; color: var(--text); white-space: pre-wrap; }
+
 /* 모달 */
 .hidden { display: none !important; }
 .modal-overlay {
@@ -221,7 +262,7 @@ input[type="checkbox"] {
 .modal-box { background: var(--surface); border-radius: var(--radius); padding: 24px; max-width: 420px; width: 100%; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 
-/* 모바일 반응형 (아이폰 Safe Area 대응) */
+/* 모바일 반응형 (아이폰 Safe Area + 7개 탭 가로 스크롤) */
 @media (max-width: 768px) {
   .app-shell { flex-direction: column; }
 
@@ -231,7 +272,7 @@ input[type="checkbox"] {
     width: 100%;
     height: auto;
     flex-direction: row;
-    padding: 10px 8px calc(12px + env(safe-area-inset-bottom));
+    padding: 8px 6px calc(10px + env(safe-area-inset-bottom));
     border-right: none;
     border-top: 1px solid var(--border);
     background: rgba(255, 255, 255, 0.96);
@@ -241,12 +282,21 @@ input[type="checkbox"] {
   }
 
   .nav-brand, .nav-footer { display: none; }
-  .nav-links { flex-direction: row; justify-content: space-around; width: 100%; gap: 2px; }
+  .nav-links {
+    flex-direction: row;
+    justify-content: flex-start;
+    width: 100%;
+    gap: 4px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .nav-links::-webkit-scrollbar { display: none; }
   .nav-btn {
     text-align: center;
-    padding: 10px 4px;
+    padding: 10px 12px;
     font-size: 0.78rem;
-    flex: 1;
+    flex: 0 0 auto;
+    white-space: nowrap;
   }
 
   .main-content {
@@ -256,5 +306,5 @@ input[type="checkbox"] {
     padding-bottom: calc(96px + env(safe-area-inset-bottom));
   }
 
-  .mandalart-layout, .split-layout { grid-template-columns: 1fr; }
+  .mandalart-layout, .split-layout, .diet-form-row { grid-template-columns: 1fr; }
 }

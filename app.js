@@ -2,20 +2,18 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/fireba
 import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 // ==========================================
-// 1. Firebase 설정 (본인 프로젝트 값으로 교체)
+// 1. Firebase 설정 (기존 본인 프로젝트 값으로 채워 넣으세요!)
 // ==========================================
 const firebaseConfig = {
-  apiKey: "AIzaSyDA6XSXA702yVcgcANdVl1I_gBIA3NBN2g",
-  authDomain: "alldaylog.firebaseapp.com",
-  projectId: "alldaylog",
-  storageBucket: "alldaylog.firebasestorage.app",
-  messagingSenderId: "181783193044",
-  appId: "1:181783193044:web:f097ce4967aa91ca906241",
+  apiKey: "",
+  authDomain: "",
+  projectId: "",
+  storageBucket: "",
+  messagingSenderId: "",
+  appId: ""
 };
 
-
-
-const DOC_REF_PATH = ["users", "personal_2027"]; // 단일 개인 문서 경로
+const DOC_REF_PATH = ["users", "personal_2027"];
 let db = null;
 let useFirebase = Boolean(firebaseConfig.apiKey && firebaseConfig.projectId);
 
@@ -36,9 +34,9 @@ function createDefaultData() {
         }))
       }))
     },
-    annualNotes: {},   // { "2027-01-01": "메모" }
-    weeklyTodos: [],   // [{ id, text, done }]
-    mentalLogs: {},    // { "2027-01-01": { mood: 3, meds: "", note: "" } }
+    annualNotes: {},
+    weeklyTodos: [],
+    mentalLogs: {},
     outingItems: [
       { id: 1, text: "지갑", done: false },
       { id: 2, text: "열쇠", done: false },
@@ -46,13 +44,26 @@ function createDefaultData() {
     ],
     inventory: [
       { id: 1, name: "화장지", location: "화장실 수납장", qty: 2, minQty: 3 }
-    ]
+    ],
+    bodycare: {
+      timers: [
+        { id: "nail", name: "손톱", startAt: Date.now(), running: true, bestMs: 0, dailyNotes: {} },
+        { id: "toenail", name: "발톱", startAt: Date.now(), running: true, bestMs: 0, dailyNotes: {} },
+        { id: "armpit", name: "겨드랑이 털", startAt: Date.now(), running: true, bestMs: 0, dailyNotes: {} },
+        { id: "pubic", name: "음모", startAt: Date.now(), running: true, bestMs: 0, dailyNotes: {} }
+      ],
+      grooming: [
+        { id: "eyebrow", name: "눈썹 정리", lastDate: "" },
+        { id: "philtrum", name: "인중 정리", lastDate: "" }
+      ],
+      dietLogs: [] // [{ date, weight, memo }]
+    }
   };
 }
 
 let state = createDefaultData();
 let currentYear = 2027;
-let annualMonth = 0;  // 0 = 1월
+let annualMonth = 0;
 let mentalMonth = 0;
 let selectedAnnualDate = "2027-01-01";
 let selectedMentalDate = getTodayStr();
@@ -64,8 +75,7 @@ function getTodayStr() {
 }
 
 function getDayOfWeek(dateObj) {
-  const days = ["일", "월", "화", "수", "목", "금", "토"];
-  return days[dateObj.getDay()];
+  return ["일", "월", "화", "수", "목", "금", "토"][dateObj.getDay()];
 }
 
 function getTodayWithDay() {
@@ -90,6 +100,26 @@ function get2027DDay() {
   return diff >= 0 ? `D-${diff}` : `종료`;
 }
 
+function formatDuration(ms) {
+  const totalMin = Math.max(0, Math.floor(ms / 60000));
+  const days = Math.floor(totalMin / 1440);
+  const hours = Math.floor((totalMin % 1440) / 60);
+  const mins = totalMin % 60;
+  return `${days}일 ${hours}시간 ${mins}분`;
+}
+
+// 기존 저장 데이터에 bodycare 필드가 없을 경우 안전하게 보강
+function mergeWithDefaults(loaded) {
+  const def = createDefaultData();
+  const merged = { ...def, ...loaded };
+  merged.bodycare = {
+    timers: loaded?.bodycare?.timers || def.bodycare.timers,
+    grooming: loaded?.bodycare?.grooming || def.bodycare.grooming,
+    dietLogs: loaded?.bodycare?.dietLogs || []
+  };
+  return merged;
+}
+
 // ==========================================
 // 3. 저장 / 불러오기 (Firestore + localStorage)
 // ==========================================
@@ -101,7 +131,7 @@ async function initStorage() {
       db = getFirestore(app);
       const snap = await getDoc(doc(db, ...DOC_REF_PATH));
       if (snap.exists()) {
-        state = { ...createDefaultData(), ...snap.data() };
+        state = mergeWithDefaults(snap.data());
       } else {
         await setDoc(doc(db, ...DOC_REF_PATH), state);
       }
@@ -112,14 +142,14 @@ async function initStorage() {
       useFirebase = false;
     }
   }
-  const saved = localStorage.getItem("moaduda_data");
-  if (saved) state = { ...createDefaultData(), ...JSON.parse(saved) };
+  const saved = localStorage.getItem("alldaylog_data") || localStorage.getItem("moaduda_data");
+  if (saved) state = mergeWithDefaults(JSON.parse(saved));
   badge.textContent = "로컬 저장 모드";
 }
 
 async function saveData() {
-  state.lastUpdated = getNowTimestamp(); // <-- 이 줄 추가
-  localStorage.setItem("moaduda_data", JSON.stringify(state));
+  state.lastUpdated = getNowTimestamp();
+  localStorage.setItem("alldaylog_data", JSON.stringify(state));
   if (useFirebase && db) {
     try {
       await setDoc(doc(db, ...DOC_REF_PATH), state);
@@ -131,7 +161,7 @@ async function saveData() {
 }
 
 // ==========================================
-// 4. 네비게이션 (6개 독립 페이지 전환)
+// 4. 네비게이션 (7개 독립 페이지 전환)
 // ==========================================
 function switchPage(pageName) {
   document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
@@ -139,6 +169,7 @@ function switchPage(pageName) {
   document.getElementById(`page-${pageName}`)?.classList.add("active");
   document.querySelector(`.nav-btn[data-page="${pageName}"]`)?.classList.add("active");
   if (pageName === "home") renderHome();
+  if (pageName === "bodycare") renderBodycare();
 }
 
 document.querySelectorAll(".nav-btn").forEach(btn => {
@@ -149,7 +180,7 @@ document.querySelectorAll(".summary-card[data-goto]").forEach(card => {
 });
 
 // ==========================================
-// 5. 렌더링 함수들
+// 5. 전체 렌더링
 // ==========================================
 function renderAll() {
   renderHome();
@@ -160,6 +191,7 @@ function renderAll() {
   loadMentalEditor(selectedMentalDate);
   renderOutingList();
   renderInventory();
+  renderBodycare();
 }
 
 // [페이지 0] 홈
@@ -183,6 +215,9 @@ function renderHome() {
 
   const lowCount = state.inventory.filter(item => item.qty <= item.minQty).length;
   document.getElementById("home-low-stock").textContent = `${lowCount}개`;
+
+  const runningTimers = state.bodycare.timers.filter(t => t.running).length;
+  document.getElementById("home-bodycare-status").textContent = `타이머 ${runningTimers}개 진행 중`;
 }
 
 // [페이지 1] 만다라트
@@ -273,8 +308,8 @@ function renderMandalartPreview() {
 function buildCalendar(containerId, year, month, dayCallback) {
   const el = document.getElementById(containerId);
   el.innerHTML = "";
-  const firstDay = new Date(year, month, 1).getDay(); // 0=일
-  const offset = (firstDay + 6) % 7; // 월요일 시작으로 변환
+  const firstDay = new Date(year, month, 1).getDay();
+  const offset = (firstDay + 6) % 7;
   const daysInMonth = new Date(year, month + 1, 0).getDate();
 
   for (let i = 0; i < offset; i++) {
@@ -323,7 +358,7 @@ function renderWeeklyTodos() {
     const li = document.createElement("li");
     li.className = `list-item ${todo.done ? "checked" : ""}`;
     li.innerHTML = `
-      <label style="display:flex;align-items:center;gap:8px;flex:1;">
+      <label>
         <input type="checkbox" ${todo.done ? "checked" : ""} />
         <span>${todo.text}</span>
       </label>
@@ -399,7 +434,7 @@ function renderOutingList() {
     const li = document.createElement("li");
     li.className = `list-item ${item.done ? "checked" : ""}`;
     li.innerHTML = `
-      <label style="display:flex;align-items:center;gap:8px;flex:1;">
+      <label>
         <input type="checkbox" ${item.done ? "checked" : ""} />
         <span>${item.text}</span>
       </label>
@@ -475,6 +510,191 @@ document.getElementById("inv-add-btn").onclick = () => {
   renderInventory();
 };
 
+// [페이지 6] 바디케어
+function renderBodycare() {
+  renderTimers();
+  renderGrooming();
+  renderDietLogs();
+  const dateInp = document.getElementById("diet-date");
+  if (!dateInp.value) dateInp.value = getTodayStr();
+}
+
+function renderTimers() {
+  const container = document.getElementById("bodycare-timers");
+  container.innerHTML = "";
+  const today = getTodayStr();
+
+  state.bodycare.timers.forEach((timer, idx) => {
+    const elapsedMs = timer.running && timer.startAt ? Date.now() - timer.startAt : 0;
+    const elapsedText = timer.running ? `D+ ${formatDuration(elapsedMs)}째` : "중지됨 (다시 시작 대기)";
+    const bestText = timer.bestMs > 0 ? `최고 기록: ${formatDuration(timer.bestMs)}` : "최고 기록: 없음";
+    const todayNote = timer.dailyNotes?.[today] || "";
+
+    const card = document.createElement("div");
+    card.className = "timer-card";
+    card.innerHTML = `
+      <div class="timer-header">
+        <strong>${timer.name}</strong>
+        <button class="secondary-btn del-timer" style="padding:4px 8px;font-size:0.75rem;">삭제</button>
+      </div>
+      <div class="timer-elapsed">${elapsedText}</div>
+      <div class="timer-best">${bestText}</div>
+      <div class="timer-note-row">
+        <input type="text" class="timer-note-input" placeholder="오늘 상태 메모 (선택)" value="${todayNote}" />
+        <button class="secondary-btn save-note-btn" style="padding:6px 10px;">저장</button>
+      </div>
+      <div class="btn-row" style="margin-top:0;">
+        ${timer.running
+          ? `<button class="danger-outline-btn fail-btn" style="width:100%;">실패 (초기화)</button>`
+          : `<button class="primary-btn start-btn" style="width:100%;">다시 시작하기</button>`
+        }
+      </div>
+    `;
+
+    card.querySelector(".save-note-btn").onclick = () => {
+      if (!timer.dailyNotes) timer.dailyNotes = {};
+      timer.dailyNotes[today] = card.querySelector(".timer-note-input").value.trim();
+      saveData();
+      alert(`${timer.name} 오늘 상태 메모가 저장됐어요.`);
+    };
+
+    if (timer.running) {
+      card.querySelector(".fail-btn").onclick = () => {
+        if (!confirm(`"${timer.name}" 타이머를 초기화(실패 처리)할까요?\n현재까지 버틴 시간이 최고 기록보다 길면 자동 저장됩니다.`)) return;
+        const currentElapsed = Date.now() - timer.startAt;
+        if (currentElapsed > (timer.bestMs || 0)) {
+          timer.bestMs = currentElapsed;
+        }
+        timer.running = false;
+        timer.startAt = null;
+        saveData();
+        renderTimers();
+      };
+    } else {
+      card.querySelector(".start-btn").onclick = () => {
+        timer.running = true;
+        timer.startAt = Date.now();
+        saveData();
+        renderTimers();
+      };
+    }
+
+    card.querySelector(".del-timer").onclick = () => {
+      if (!confirm(`"${timer.name}" 항목을 삭제할까요?`)) return;
+      state.bodycare.timers.splice(idx, 1);
+      saveData();
+      renderTimers();
+    };
+
+    container.appendChild(card);
+  });
+}
+
+document.getElementById("timer-add-btn").onclick = () => {
+  const inp = document.getElementById("timer-add-input");
+  const name = inp.value.trim();
+  if (!name) return;
+  state.bodycare.timers.push({
+    id: `t_${Date.now()}`,
+    name,
+    startAt: Date.now(),
+    running: true,
+    bestMs: 0,
+    dailyNotes: {}
+  });
+  inp.value = "";
+  saveData();
+  renderTimers();
+};
+
+function renderGrooming() {
+  const container = document.getElementById("bodycare-grooming");
+  container.innerHTML = "";
+  const today = new Date(getTodayStr());
+
+  state.bodycare.grooming.forEach(item => {
+    let statusText = "아직 기록 없음";
+    if (item.lastDate) {
+      const last = new Date(item.lastDate);
+      const diffDays = Math.floor((today - last) / (1000 * 60 * 60 * 24));
+      statusText = `마지막 정리: ${item.lastDate} (${diffDays === 0 ? "오늘" : `${diffDays}일 전`})`;
+    }
+    const row = document.createElement("div");
+    row.className = "grooming-item";
+    row.innerHTML = `
+      <div>
+        <strong>${item.name}</strong>
+        <div class="subtitle">${statusText}</div>
+      </div>
+      <button class="primary-btn">오늘 정리함</button>
+    `;
+    row.querySelector("button").onclick = () => {
+      item.lastDate = getTodayStr();
+      saveData();
+      renderGrooming();
+    };
+    container.appendChild(row);
+  });
+}
+
+function renderDietLogs() {
+  const list = document.getElementById("diet-timeline");
+  list.innerHTML = "";
+  const sorted = [...state.bodycare.dietLogs].sort((a, b) => b.date.localeCompare(a.date));
+  if (sorted.length === 0) {
+    list.innerHTML = `<p class="subtitle">아직 등록된 체중/눈바디 기록이 없습니다.</p>`;
+    return;
+  }
+  sorted.forEach(entry => {
+    const div = document.createElement("div");
+    div.className = "diet-entry";
+    const weightText = entry.weight ? ` · ${entry.weight}kg` : "";
+    div.innerHTML = `
+      <div style="flex:1;">
+        <div class="diet-entry-meta">${entry.date}${weightText}</div>
+        <div class="diet-entry-memo">${entry.memo || "(메모 없음)"}</div>
+      </div>
+      <button class="secondary-btn" style="padding:4px 8px;">삭제</button>
+    `;
+    div.querySelector("button").onclick = () => {
+      const idx = state.bodycare.dietLogs.findIndex(e => e.date === entry.date && e.weight === entry.weight && e.memo === entry.memo);
+      if (idx > -1) {
+        state.bodycare.dietLogs.splice(idx, 1);
+        saveData();
+        renderDietLogs();
+      }
+    };
+    list.appendChild(div);
+  });
+}
+
+document.getElementById("diet-save-btn").onclick = () => {
+  const date = document.getElementById("diet-date").value || getTodayStr();
+  const weight = document.getElementById("diet-weight").value.trim();
+  const memo = document.getElementById("diet-memo").value.trim();
+  if (!weight && !memo) {
+    alert("체중이나 눈바디 메모 중 하나는 입력해 주세요.");
+    return;
+  }
+  const existing = state.bodycare.dietLogs.findIndex(e => e.date === date);
+  if (existing > -1) {
+    state.bodycare.dietLogs[existing] = { date, weight, memo };
+  } else {
+    state.bodycare.dietLogs.push({ date, weight, memo });
+  }
+  document.getElementById("diet-weight").value = "";
+  document.getElementById("diet-memo").value = "";
+  saveData();
+  renderDietLogs();
+};
+
+// 1분마다 바디케어 타이머 자동 갱신
+setInterval(() => {
+  if (document.getElementById("page-bodycare")?.classList.contains("active")) {
+    renderTimers();
+  }
+}, 60000);
+
 // ==========================================
 // 6. 공통: 5초 카운트다운 초기화 모달 + JSON 백업
 // ==========================================
@@ -517,7 +737,7 @@ document.getElementById("backup-json-btn").onclick = () => {
   const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = `moaduda-backup-${getTodayStr()}.json`;
+  a.download = `AllDayLog-backup-${getTodayStr()}.json`;
   a.click();
 };
 
