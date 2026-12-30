@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>AllDayLog — 2027 올인원 개인 관리</title>
-  <link rel="stylesheet" href="style.css?v=3" />
+  <link rel="stylesheet" href="style.css?v=4" />
 </head>
 <body>
   <div class="app-shell">
@@ -26,10 +26,10 @@
       </div>
     </nav>
 
-    <!-- 메인 콘텐츠 영역 (한 번에 하나의 섹션만 표시) -->
+    <!-- 메인 콘텐츠 영역 -->
     <main class="main-content">
 
-      <!-- [페이지 0] 홈 (오늘의 요약 대시보드) -->
+      <!-- [페이지 0] 홈 -->
       <section id="page-home" class="page active">
         <header class="page-header">
           <h1>오늘의 요약</h1>
@@ -47,7 +47,7 @@
             <span class="card-sub">눌러서 오늘 상태 기록하기 →</span>
           </div>
           <div class="summary-card" data-goto="annual">
-            <span class="card-label">위클리 TO-DO</span>
+            <span class="card-label">위클리 투두</span>
             <strong id="home-todo-count" class="card-value">남은 할 일 0건</strong>
             <span class="card-sub">이번 주 할 일 관리 →</span>
           </div>
@@ -101,7 +101,7 @@
         <header class="page-header row-between">
           <div>
             <h1>2027 계획표 & 연간기록</h1>
-            <p class="subtitle">월요일 시작 달력과 위클리 TO-DO</p>
+            <p class="subtitle">월요일 시작 달력과 위클리 투두</p>
           </div>
           <div class="month-controls">
             <button id="annual-prev-month" class="icon-btn">◀</button>
@@ -117,7 +117,7 @@
             <div id="annual-calendar" class="calendar-grid"></div>
           </div>
           <div class="card">
-            <h3>위클리 TO-DO</h3>
+            <h3>위클리 투두</h3>
             <div class="add-row">
               <input id="weekly-todo-input" type="text" placeholder="이번 주 할 일 추가" />
               <button id="weekly-todo-add" class="primary-btn">추가</button>
@@ -128,7 +128,7 @@
         <div id="annual-day-editor" class="card editor-card hidden">
           <h3 id="annual-selected-date">날짜 기록</h3>
           <textarea id="annual-day-text" rows="3" placeholder="이 날의 일정이나 연간 기록을 적어보세요."></textarea>
-          <button id="annual-day-save" class="primary-btn">저장</button>
+          <button id="annual-day-save" class="primary-btn" style="margin-top:8px;">저장</button>
         </div>
       </section>
 
@@ -137,7 +137,7 @@
         <header class="page-header row-between">
           <div>
             <h1>일일 정신건강 추적표</h1>
-            <p class="subtitle">기분 색상과 이모지로 한눈에 흐름을 기록하세요.</p>
+            <p class="subtitle">기분 점수(-10 ~ +10), 약 복용, 부작용 및 감정 기록</p>
           </div>
           <div class="month-controls">
             <button id="mental-prev-month" class="icon-btn">◀</button>
@@ -145,29 +145,73 @@
             <button id="mental-next-month" class="icon-btn">▶</button>
           </div>
         </header>
+
         <div class="card">
           <div class="calendar-weekdays">
             <span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span><span>일</span>
           </div>
           <div id="mental-calendar" class="calendar-grid"></div>
         </div>
+
+        <!-- 일일 기분 점수 꺾은선 그래프 -->
+        <div class="card">
+          <h3 style="margin-bottom:8px;">기분 점수 변화 그래프 (-10 ~ +10)</h3>
+          <div class="chart-wrap">
+            <canvas id="mood-chart-canvas" height="190"></canvas>
+          </div>
+        </div>
+
+        <!-- 일일 기록 에디터 -->
         <div id="mental-day-editor" class="card editor-card">
           <h3 id="mental-selected-date">오늘의 기록</h3>
-          <div class="mood-selector" id="mood-selector">
-            <button data-mood="1">😭 매우 힘듦</button>
-            <button data-mood="2">😞 가라앉음</button>
-            <button data-mood="3">😐 보통</button>
-            <button data-mood="4">🙂 괜찮음</button>
-            <button data-mood="5">😄 아주 좋음</button>
+
+          <!-- -10 ~ +10 슬라이더 -->
+          <div class="mood-slider-box">
+            <div class="row-between">
+              <span class="stat-label">오늘의 기분 점수 (-10 ~ +10)</span>
+              <strong id="mood-score-display" class="mood-score-badge">😐 0점</strong>
+            </div>
+            <input id="mood-score-slider" type="range" min="-10" max="10" step="1" value="0" />
+            <div class="slider-ticks">
+              <span>-10</span><span>-5</span><span>0</span><span>+5</span><span>+10</span>
+            </div>
+          </div>
+
+          <!-- 약 복용 기록 -->
+          <div class="sub-section">
+            <h4>약 복용 체크</h4>
+            <div class="med-form-grid">
+              <select id="med-category">
+                <option value="기분안정제">기분안정제</option>
+                <option value="항우울제">항우울제</option>
+                <option value="ADHD 약">ADHD 약</option>
+                <option value="수면/진정제">수면/진정제</option>
+                <option value="기타">기타</option>
+              </select>
+              <input id="med-dose" type="text" placeholder="용량 (예: 200mg)" />
+              <div class="time-row">
+                <input id="med-time" type="time" />
+                <button id="med-time-now" type="button" class="secondary-btn">지금 시간</button>
+              </div>
+              <button id="med-add-btn" type="button" class="primary-btn">약 추가</button>
+            </div>
+            <ul id="med-log-list" class="clean-list" style="margin-top:10px;"></ul>
+          </div>
+
+          <!-- 세부 일기 3칸 분리 -->
+          <div class="input-row">
+            <label>있었던 일</label>
+            <textarea id="mental-event" rows="2" placeholder="오늘 있었던 주요 사건이나 활동"></textarea>
           </div>
           <div class="input-row">
-            <label>약 복용 / 용량 / 증상 메모</label>
-            <input id="mental-meds" type="text" placeholder="예: 아침 약 복용, 두통 약간" />
+            <label>부작용 추정 증상</label>
+            <textarea id="mental-side-effects" rows="2" placeholder="두통, 메스꺼움, 손떨림, 불면, 식욕 변화, 입마름 등"></textarea>
           </div>
           <div class="input-row">
-            <label>오늘의 기분 일기</label>
-            <textarea id="mental-note" rows="3" placeholder="있었던 일, 느낀 감정, 컨디션 변화 등"></textarea>
+            <label>주로 느낀 세부적인 감정</label>
+            <textarea id="mental-emotion" rows="2" placeholder="불안, 무기력, 예민함, 들뜸, 평온함, 뿌듯함 등"></textarea>
           </div>
+
           <div class="btn-row">
             <button id="mental-save-btn" class="primary-btn">기록 저장</button>
             <button id="mental-ai-btn" class="secondary-btn">AI 요약/분석 (연결 준비)</button>
@@ -181,7 +225,7 @@
         <header class="page-header row-between">
           <div>
             <h1>외출 전 체크리스트</h1>
-            <p class="subtitle">챙길 물건을 빠뜨리지 않고 체크하세요.</p>
+            <p class="subtitle">▲▼ 버튼으로 순서를 자유롭게 바꿀 수 있습니다.</p>
           </div>
           <button id="outing-uncheck-all" class="secondary-btn">체크 모두 해제</button>
         </header>
@@ -198,7 +242,7 @@
       <section id="page-inventory" class="page">
         <header class="page-header">
           <h1>집 비품 & 재고 관리</h1>
-          <p class="subtitle">수량이 최소 기준 이하로 떨어지면 상단에 표시됩니다.</p>
+          <p class="subtitle">수량이 최소 기준 이하로 떨어지면 상단에 표시됩니다. ▲▼ 버튼으로 순서를 변경할 수 있습니다.</p>
         </header>
         <div id="inventory-alert-box" class="alert-card hidden">
           <strong>⚠️ 곧 떨어지는 비품이 있어요!</strong>
@@ -227,7 +271,7 @@
           <p class="subtitle">기르기 타이머, 주기적 정리, 체중 & 눈바디 메모를 한곳에서 관리하세요.</p>
         </header>
 
-        <!-- 섹션 1: 기르기 타이머 (D+ 실시간 카운터) -->
+        <!-- 섹션 1: 기르기 타이머 -->
         <div class="card">
           <div class="row-between" style="margin-bottom: 12px;">
             <h3>1. 기르기 타이머 (D+ 실시간)</h3>
@@ -239,15 +283,22 @@
           <div id="bodycare-timers" class="timer-grid"></div>
         </div>
 
-        <!-- 섹션 2: 주기적 정리 기록 -->
+        <!-- 섹션 2: 주기적 정리 기록 (추가/삭제/초기화 지원) -->
         <div class="card">
           <h3 style="margin-bottom: 12px;">2. 주기적 정리 기록</h3>
+          <div class="add-row">
+            <input id="grooming-add-input" type="text" placeholder="새 정리 항목 추가 (예: 각질 제거, 헤어팩)" />
+            <button id="grooming-add-btn" class="primary-btn">추가</button>
+          </div>
           <div id="bodycare-grooming" class="grooming-list"></div>
         </div>
 
-        <!-- 섹션 3: 다이어트 (체중 & 눈바디 메모) -->
+        <!-- 섹션 3: 다이어트 (체중 그래프 + 메모) -->
         <div class="card">
           <h3 style="margin-bottom: 12px;">3. 다이어트 (체중 & 눈바디 메모)</h3>
+          <div class="chart-wrap" style="margin-bottom:14px;">
+            <canvas id="weight-chart-canvas" height="190"></canvas>
+          </div>
           <div class="diet-form">
             <div class="diet-form-row">
               <div class="input-row">
@@ -285,7 +336,6 @@
     </div>
   </div>
 
-  <!-- Firebase SDK (ES Module) 및 앱 로직 -->
-  <script type="module" src="app.js?v=3"></script>
+  <script type="module" src="app.js?v=4"></script>
 </body>
 </html>

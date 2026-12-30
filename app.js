@@ -10,7 +10,8 @@ const firebaseConfig = {
   projectId: "alldaylog",
   storageBucket: "alldaylog.firebasestorage.app",
   messagingSenderId: "181783193044",
-  appId: "1:181783193044:web:f097ce4967aa91ca906241"
+  appId: "1:181783193044:web:f097ce4967aa91ca906241",
+  measurementId: "G-N6F1Q209M1"
 };
 
 const DOC_REF_PATH = ["users", "personal_2027"];
@@ -36,7 +37,7 @@ function createDefaultData() {
     },
     annualNotes: {},
     weeklyTodos: [],
-    mentalLogs: {},
+    mentalLogs: {}, // { "2026-12-28": { moodScore: 0, meds: [], event: "", sideEffects: "", emotion: "" } }
     outingItems: [
       { id: 1, text: "지갑", done: false },
       { id: 2, text: "열쇠", done: false },
@@ -56,7 +57,7 @@ function createDefaultData() {
         { id: "eyebrow", name: "눈썹 정리", lastDate: "" },
         { id: "philtrum", name: "인중 정리", lastDate: "" }
       ],
-      dietLogs: [] // [{ date, weight, memo }]
+      dietLogs: []
     }
   };
 }
@@ -67,10 +68,14 @@ let annualMonth = 0;
 let mentalMonth = 0;
 let selectedAnnualDate = "2027-01-01";
 let selectedMentalDate = getTodayStr();
-let selectedMood = 3;
+let currentTempMeds = [];
 
 function getTodayStr() {
   const d = new Date();
+  return formatDateYMD(d);
+}
+
+function formatDateYMD(d) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
@@ -80,24 +85,24 @@ function getDayOfWeek(dateObj) {
 
 function getTodayWithDay() {
   const d = new Date();
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}(${getDayOfWeek(d)})`;
+  return `${formatDateYMD(d)}(${getDayOfWeek(d)})`;
 }
 
 function getNowTimestamp() {
   const d = new Date();
-  const hh = String(d.getHours()).padStart(2, "0");
-  const mm = String(d.getMinutes()).padStart(2, "0");
-  return `${getTodayWithDay()} ${hh}:${mm}`;
+  return `${getTodayWithDay()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
+function getNowTimeHHMM() {
+  const d = new Date();
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
 function get2027DDay() {
   const now = new Date();
   const end = new Date("2027-12-31T23:59:59");
   const diff = Math.ceil((end - now) / (1000 * 60 * 60 * 24));
-  return diff >= 0 ? `D-${diff}` : `종료`;
+  return diff >= 0 ? `D-${diff}` : "종료";
 }
 
 function formatDuration(ms) {
@@ -108,7 +113,16 @@ function formatDuration(ms) {
   return `${days}일 ${hours}시간 ${mins}분`;
 }
 
-// 기존 저장 데이터에 bodycare 필드가 없을 경우 안전하게 보강
+// -10 ~ +10 점수 -> 이모지 & 컬러 구간 계산
+function getMoodInfo(score) {
+  const s = Number(score);
+  if (s <= -7) return { emoji: "😭", label: "매우 힘듦", cls: "mood-1" };
+  if (s <= -3) return { emoji: "😞", label: "가라앉음", cls: "mood-2" };
+  if (s <= 2) return { emoji: "😐", label: "보통", cls: "mood-3" };
+  if (s <= 6) return { emoji: "🙂", label: "괜찮음", cls: "mood-4" };
+  return { emoji: "😄", label: "아주 좋음", cls: "mood-5" };
+}
+
 function mergeWithDefaults(loaded) {
   const def = createDefaultData();
   const merged = { ...def, ...loaded };
@@ -161,7 +175,7 @@ async function saveData() {
 }
 
 // ==========================================
-// 4. 네비게이션 (7개 독립 페이지 전환)
+// 4. 네비게이션
 // ==========================================
 function switchPage(pageName) {
   document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
@@ -169,7 +183,8 @@ function switchPage(pageName) {
   document.getElementById(`page-${pageName}`)?.classList.add("active");
   document.querySelector(`.nav-btn[data-page="${pageName}"]`)?.classList.add("active");
   if (pageName === "home") renderHome();
-  if (pageName === "bodycare") renderBodycare();
+  if (pageName === "mental") { renderMentalCalendar(); drawMoodChart(); }
+  if (pageName === "bodycare") { renderBodycare(); }
 }
 
 document.querySelectorAll(".nav-btn").forEach(btn => {
@@ -189,6 +204,7 @@ function renderAll() {
   renderWeeklyTodos();
   renderMentalCalendar();
   loadMentalEditor(selectedMentalDate);
+  drawMoodChart();
   renderOutingList();
   renderInventory();
   renderBodycare();
@@ -204,8 +220,13 @@ function renderHome() {
   document.getElementById("home-mandalart-rate").textContent = `만다라트 ${percent}% (${doneCount}/${totalCount})`;
 
   const todayMood = state.mentalLogs[getTodayStr()];
-  const moodEmojis = { 1: "😭 매우 힘듦", 2: "😞 가라앉음", 3: "😐 보통", 4: "🙂 괜찮음", 5: "😄 아주 좋음" };
-  document.getElementById("home-mood-status").textContent = todayMood ? moodEmojis[todayMood.mood] : "미기록";
+  if (todayMood && todayMood.moodScore !== undefined) {
+    const info = getMoodInfo(todayMood.moodScore);
+    const sign = todayMood.moodScore > 0 ? `+${todayMood.moodScore}` : todayMood.moodScore;
+    document.getElementById("home-mood-status").textContent = `${info.emoji} ${sign}점`;
+  } else {
+    document.getElementById("home-mood-status").textContent = "미기록";
+  }
 
   const remainingTodos = state.weeklyTodos.filter(t => !t.done).length;
   document.getElementById("home-todo-count").textContent = `남은 할 일 ${remainingTodos}건`;
@@ -304,25 +325,116 @@ function renderMandalartPreview() {
   });
 }
 
-// 공통 월요일 시작 달력 빌더
-function buildCalendar(containerId, year, month, dayCallback) {
+// 공통 꺾은선 그래프 렌더러 (Canvas)
+function drawLineChart(canvasId, points, minY, maxY, strokeColor, unitText) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  const w = canvas.parentElement.clientWidth || 320;
+  const h = 190;
+  canvas.width = w;
+  canvas.height = h;
+  ctx.clearRect(0, 0, w, h);
+
+  const padL = 38, padR = 16, padT = 20, padB = 28;
+  const plotW = w - padL - padR;
+  const plotH = h - padT - padB;
+
+  if (points.length === 0) {
+    ctx.fillStyle = "#6e6e68";
+    ctx.font = "13px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("기록된 데이터가 아직 없습니다.", w / 2, h / 2);
+    return;
+  }
+
+  // 가이드라인
+  ctx.strokeStyle = "#e0e0da";
+  ctx.lineWidth = 1;
+  ctx.fillStyle = "#6e6e68";
+  ctx.font = "11px sans-serif";
+  ctx.textAlign = "right";
+  const steps = 4;
+  for (let i = 0; i <= steps; i++) {
+    const val = minY + ((maxY - minY) / steps) * i;
+    const y = padT + plotH - (i / steps) * plotH;
+    ctx.beginPath();
+    ctx.moveTo(padL, y);
+    ctx.lineTo(w - padR, y);
+    ctx.stroke();
+    ctx.fillText(Number.isInteger(val) ? `${val}` : val.toFixed(1), padL - 6, y + 4);
+  }
+
+  const getX = (idx) => points.length === 1 ? padL + plotW / 2 : padL + (idx / (points.length - 1)) * plotW;
+  const getY = (val) => padT + plotH - ((val - minY) / (maxY - minY || 1)) * plotH;
+
+  // 선 그리기
+  ctx.strokeStyle = strokeColor;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  points.forEach((p, i) => {
+    const x = getX(i);
+    const y = getY(p.value);
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+
+  // 점과 라벨
+  ctx.fillStyle = strokeColor;
+  ctx.textAlign = "center";
+  points.forEach((p, i) => {
+    const x = getX(i);
+    const y = getY(p.value);
+    ctx.beginPath();
+    ctx.arc(x, y, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#222220";
+    ctx.font = "10px sans-serif";
+    ctx.fillText(`${p.value}${unitText}`, x, y - 8);
+    if (points.length <= 10 || i === 0 || i === points.length - 1 || i % Math.ceil(points.length / 6) === 0) {
+      ctx.fillStyle = "#6e6e68";
+      ctx.fillText(p.label, x, h - 8);
+    }
+    ctx.fillStyle = strokeColor;
+  });
+}
+
+// 공통 월요일 시작 달력 빌더 (이전/다음 달 날짜를 흐리게 표시)
+function buildCalendar(containerId, year, month, showAdjacentDays, dayCallback) {
   const el = document.getElementById(containerId);
   el.innerHTML = "";
   const firstDay = new Date(year, month, 1).getDay();
-  const offset = (firstDay + 6) % 7;
+  const offset = (firstDay + 6) % 7; // 월요일 시작
   const daysInMonth = new Date(year, month + 1, 0).getDate();
 
-  for (let i = 0; i < offset; i++) {
-    const empty = document.createElement("div");
-    empty.className = "cal-day empty";
-    el.appendChild(empty);
+  // 이전 달 날짜 채우기
+  if (showAdjacentDays) {
+    const prevMonthLast = new Date(year, month, 0).getDate();
+    for (let i = offset - 1; i >= 0; i--) {
+      const d = new Date(year, month - 1, prevMonthLast - i);
+      const dateStr = formatDateYMD(d);
+      const btn = document.createElement("div");
+      btn.className = "cal-day other-month";
+      btn.innerHTML = `<span>${d.getDate()}</span>`;
+      dayCallback(btn, dateStr, true);
+      el.appendChild(btn);
+    }
+  } else {
+    for (let i = 0; i < offset; i++) {
+      const empty = document.createElement("div");
+      empty.className = "cal-day empty";
+      el.appendChild(empty);
+    }
   }
+
+  // 이번 달 날짜
   for (let d = 1; d <= daysInMonth; d++) {
     const dateStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
     const btn = document.createElement("div");
     btn.className = "cal-day";
     btn.innerHTML = `<span>${d}</span>`;
-    dayCallback(btn, dateStr);
+    dayCallback(btn, dateStr, false);
     el.appendChild(btn);
   }
 }
@@ -330,13 +442,15 @@ function buildCalendar(containerId, year, month, dayCallback) {
 // [페이지 2] 연간기록
 function renderAnnualCalendar() {
   document.getElementById("annual-month-label").textContent = `${currentYear}년 ${annualMonth + 1}월`;
-  buildCalendar("annual-calendar", currentYear, annualMonth, (btn, dateStr) => {
+  buildCalendar("annual-calendar", currentYear, annualMonth, false, (btn, dateStr) => {
+    if (dateStr === selectedAnnualDate) btn.classList.add("selected");
     if (state.annualNotes[dateStr]) {
       btn.classList.add("has-note");
       btn.innerHTML += `<small>📝</small>`;
     }
     btn.addEventListener("click", () => {
       selectedAnnualDate = dateStr;
+      renderAnnualCalendar();
       document.getElementById("annual-selected-date").textContent = `${dateStr} 기록`;
       document.getElementById("annual-day-text").value = state.annualNotes[dateStr] || "";
       document.getElementById("annual-day-editor").classList.remove("hidden");
@@ -381,52 +495,119 @@ document.getElementById("weekly-todo-add").onclick = () => {
 // [페이지 3] 일일 정신건강 추적표
 function renderMentalCalendar() {
   document.getElementById("mental-month-label").textContent = `${currentYear}년 ${mentalMonth + 1}월`;
-  const emoji = { 1: "😭", 2: "😞", 3: "😐", 4: "🙂", 5: "😄" };
-  buildCalendar("mental-calendar", currentYear, mentalMonth, (btn, dateStr) => {
+  buildCalendar("mental-calendar", currentYear, mentalMonth, true, (btn, dateStr) => {
     const log = state.mentalLogs[dateStr];
-    if (log?.mood) {
-      btn.classList.add(`mood-${log.mood}`);
-      btn.innerHTML += `<span>${emoji[log.mood]}</span>`;
+    if (log && log.moodScore !== undefined) {
+      const info = getMoodInfo(log.moodScore);
+      btn.classList.add(info.cls);
+      const sign = log.moodScore > 0 ? `+${log.moodScore}` : log.moodScore;
+      btn.innerHTML += `<span style="font-size:0.78rem;">${info.emoji} ${sign}</span>`;
     }
-    btn.addEventListener("click", () => loadMentalEditor(dateStr));
+    if (dateStr === selectedMentalDate) btn.classList.add("selected");
+    btn.addEventListener("click", () => {
+      loadMentalEditor(dateStr);
+      renderMentalCalendar();
+    });
   });
 }
+
+function updateMoodSliderUI(val) {
+  const info = getMoodInfo(val);
+  const sign = Number(val) > 0 ? `+${val}` : val;
+  document.getElementById("mood-score-display").textContent = `${info.emoji} ${sign}점 (${info.label})`;
+}
+
+document.getElementById("mood-score-slider").addEventListener("input", (e) => {
+  updateMoodSliderUI(e.target.value);
+});
+
+function renderMedLogs() {
+  const ul = document.getElementById("med-log-list");
+  ul.innerHTML = "";
+  if (currentTempMeds.length === 0) {
+    ul.innerHTML = `<li class="subtitle" style="font-size:0.85rem;">추가된 복용 기록이 없습니다.</li>`;
+    return;
+  }
+  currentTempMeds.forEach((m, idx) => {
+    const li = document.createElement("li");
+    li.className = "list-item";
+    li.innerHTML = `
+      <div>
+        <strong>${m.category}</strong> · ${m.dose || "용량 미입력"}
+        <div class="subtitle">복용 시간: ${m.time || "미입력"}</div>
+      </div>
+      <button type="button" class="secondary-btn" style="padding:4px 8px;">삭제</button>
+    `;
+    li.querySelector("button").onclick = () => {
+      currentTempMeds.splice(idx, 1);
+      renderMedLogs();
+    };
+    ul.appendChild(li);
+  });
+}
+
+document.getElementById("med-time-now").onclick = () => {
+  document.getElementById("med-time").value = getNowTimeHHMM();
+};
+
+document.getElementById("med-add-btn").onclick = () => {
+  const category = document.getElementById("med-category").value;
+  const dose = document.getElementById("med-dose").value.trim();
+  const time = document.getElementById("med-time").value;
+  currentTempMeds.push({ category, dose, time });
+  document.getElementById("med-dose").value = "";
+  renderMedLogs();
+};
+
 function loadMentalEditor(dateStr) {
   selectedMentalDate = dateStr;
-  const log = state.mentalLogs[dateStr] || { mood: 3, meds: "", note: "" };
-  selectedMood = log.mood;
+  const log = state.mentalLogs[dateStr] || { moodScore: 0, meds: [], event: "", sideEffects: "", emotion: "" };
+  const score = log.moodScore !== undefined ? log.moodScore : 0;
   document.getElementById("mental-selected-date").textContent = `${dateStr} 기록`;
-  document.getElementById("mental-meds").value = log.meds || "";
-  document.getElementById("mental-note").value = log.note || "";
-  document.querySelectorAll("#mood-selector button").forEach(b => {
-    b.classList.toggle("selected", Number(b.dataset.mood) === selectedMood);
-  });
+  document.getElementById("mood-score-slider").value = score;
+  updateMoodSliderUI(score);
+
+  currentTempMeds = Array.isArray(log.meds) ? [...log.meds] : [];
+  renderMedLogs();
+
+  document.getElementById("mental-event").value = log.event || "";
+  document.getElementById("mental-side-effects").value = log.sideEffects || "";
+  document.getElementById("mental-emotion").value = log.emotion || "";
 }
-document.querySelectorAll("#mood-selector button").forEach(btn => {
-  btn.onclick = () => {
-    selectedMood = Number(btn.dataset.mood);
-    document.querySelectorAll("#mood-selector button").forEach(b => b.classList.remove("selected"));
-    btn.classList.add("selected");
-  };
-});
+
 document.getElementById("mental-prev-month").onclick = () => { if (mentalMonth > 0) { mentalMonth--; renderMentalCalendar(); } };
 document.getElementById("mental-next-month").onclick = () => { if (mentalMonth < 11) { mentalMonth++; renderMentalCalendar(); } };
+
 document.getElementById("mental-save-btn").onclick = () => {
   state.mentalLogs[selectedMentalDate] = {
-    mood: selectedMood,
-    meds: document.getElementById("mental-meds").value.trim(),
-    note: document.getElementById("mental-note").value.trim()
+    moodScore: Number(document.getElementById("mood-score-slider").value),
+    meds: [...currentTempMeds],
+    event: document.getElementById("mental-event").value.trim(),
+    sideEffects: document.getElementById("mental-side-effects").value.trim(),
+    emotion: document.getElementById("mental-emotion").value.trim()
   };
   saveData();
   renderMentalCalendar();
+  drawMoodChart();
+  alert(`${selectedMentalDate} 기록이 저장됐어요.`);
 };
+
+function drawMoodChart() {
+  const entries = Object.entries(state.mentalLogs)
+    .filter(([, v]) => v && v.moodScore !== undefined)
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .slice(-14)
+    .map(([date, v]) => ({ label: date.slice(5), value: Number(v.moodScore) }));
+  drawLineChart("mood-chart-canvas", entries, -10, 10, "#3b5b4f", "");
+}
+
 document.getElementById("mental-ai-btn").onclick = () => {
   const box = document.getElementById("mental-ai-result");
   box.classList.remove("hidden");
-  box.textContent = "추후 Gemini API를 안전하게 연동하면 이 날짜의 기분·약 복용·일기 패턴을 요약해 줍니다.";
+  box.textContent = "추후 Gemini API를 안전하게 연동하면 이 날짜의 기분 점수·약 복용·부작용·감정 패턴을 요약해 줍니다.";
 };
 
-// [페이지 4] 외출 전 체크리스트
+// [페이지 4] 외출 전 체크리스트 (순서 변경 ▲▼)
 function renderOutingList() {
   const ul = document.getElementById("outing-list");
   ul.innerHTML = "";
@@ -438,10 +619,28 @@ function renderOutingList() {
         <input type="checkbox" ${item.done ? "checked" : ""} />
         <span>${item.text}</span>
       </label>
-      <button class="secondary-btn" style="padding:4px 8px;">삭제</button>
+      <div class="item-actions">
+        <button class="order-btn up" ${idx === 0 ? "disabled" : ""}>▲</button>
+        <button class="order-btn down" ${idx === state.outingItems.length - 1 ? "disabled" : ""}>▼</button>
+        <button class="secondary-btn del" style="padding:4px 8px;">삭제</button>
+      </div>
     `;
     li.querySelector("input").onchange = (e) => { item.done = e.target.checked; saveData(); renderOutingList(); };
-    li.querySelector("button").onclick = () => { state.outingItems.splice(idx, 1); saveData(); renderOutingList(); };
+    li.querySelector(".up").onclick = () => {
+      if (idx > 0) {
+        [state.outingItems[idx - 1], state.outingItems[idx]] = [state.outingItems[idx], state.outingItems[idx - 1]];
+        saveData();
+        renderOutingList();
+      }
+    };
+    li.querySelector(".down").onclick = () => {
+      if (idx < state.outingItems.length - 1) {
+        [state.outingItems[idx], state.outingItems[idx + 1]] = [state.outingItems[idx + 1], state.outingItems[idx]];
+        saveData();
+        renderOutingList();
+      }
+    };
+    li.querySelector(".del").onclick = () => { state.outingItems.splice(idx, 1); saveData(); renderOutingList(); };
     ul.appendChild(li);
   });
 }
@@ -459,7 +658,7 @@ document.getElementById("outing-uncheck-all").onclick = () => {
   renderOutingList();
 };
 
-// [페이지 5] 집 비품 & 재고 관리
+// [페이지 5] 집 비품 & 재고 관리 (순서 변경 ▲▼)
 function renderInventory() {
   const ul = document.getElementById("inventory-list");
   const alertBox = document.getElementById("inventory-alert-box");
@@ -485,12 +684,28 @@ function renderInventory() {
         <div class="subtitle">${item.location} · 최소 유지 ${item.minQty}개</div>
       </div>
       <div class="qty-ctrl">
+        <button class="order-btn up" ${idx === 0 ? "disabled" : ""}>▲</button>
+        <button class="order-btn down" ${idx === state.inventory.length - 1 ? "disabled" : ""}>▼</button>
         <button class="secondary-btn minus">-</button>
         <strong>${item.qty}</strong>
         <button class="secondary-btn plus">+</button>
         <button class="secondary-btn del">삭제</button>
       </div>
     `;
+    li.querySelector(".up").onclick = () => {
+      if (idx > 0) {
+        [state.inventory[idx - 1], state.inventory[idx]] = [state.inventory[idx], state.inventory[idx - 1]];
+        saveData();
+        renderInventory();
+      }
+    };
+    li.querySelector(".down").onclick = () => {
+      if (idx < state.inventory.length - 1) {
+        [state.inventory[idx], state.inventory[idx + 1]] = [state.inventory[idx + 1], state.inventory[idx]];
+        saveData();
+        renderInventory();
+      }
+    };
     li.querySelector(".minus").onclick = () => { if (item.qty > 0) { item.qty--; saveData(); renderInventory(); } };
     li.querySelector(".plus").onclick = () => { item.qty++; saveData(); renderInventory(); };
     li.querySelector(".del").onclick = () => { state.inventory.splice(idx, 1); saveData(); renderInventory(); };
@@ -515,6 +730,7 @@ function renderBodycare() {
   renderTimers();
   renderGrooming();
   renderDietLogs();
+  drawWeightChart();
   const dateInp = document.getElementById("diet-date");
   if (!dateInp.value) dateInp.value = getTodayStr();
 }
@@ -562,9 +778,7 @@ function renderTimers() {
       card.querySelector(".fail-btn").onclick = () => {
         if (!confirm(`"${timer.name}" 타이머를 초기화(실패 처리)할까요?\n현재까지 버틴 시간이 최고 기록보다 길면 자동 저장됩니다.`)) return;
         const currentElapsed = Date.now() - timer.startAt;
-        if (currentElapsed > (timer.bestMs || 0)) {
-          timer.bestMs = currentElapsed;
-        }
+        if (currentElapsed > (timer.bestMs || 0)) timer.bestMs = currentElapsed;
         timer.running = false;
         timer.startAt = null;
         saveData();
@@ -594,25 +808,19 @@ document.getElementById("timer-add-btn").onclick = () => {
   const inp = document.getElementById("timer-add-input");
   const name = inp.value.trim();
   if (!name) return;
-  state.bodycare.timers.push({
-    id: `t_${Date.now()}`,
-    name,
-    startAt: Date.now(),
-    running: true,
-    bestMs: 0,
-    dailyNotes: {}
-  });
+  state.bodycare.timers.push({ id: `t_${Date.now()}`, name, startAt: Date.now(), running: true, bestMs: 0, dailyNotes: {} });
   inp.value = "";
   saveData();
   renderTimers();
 };
 
+// 주기적 정리 기록 (추가/삭제/초기화 지원)
 function renderGrooming() {
   const container = document.getElementById("bodycare-grooming");
   container.innerHTML = "";
   const today = new Date(getTodayStr());
 
-  state.bodycare.grooming.forEach(item => {
+  state.bodycare.grooming.forEach((item, idx) => {
     let statusText = "아직 기록 없음";
     if (item.lastDate) {
       const last = new Date(item.lastDate);
@@ -626,15 +834,58 @@ function renderGrooming() {
         <strong>${item.name}</strong>
         <div class="subtitle">${statusText}</div>
       </div>
-      <button class="primary-btn">오늘 정리함</button>
+      <div class="btn-row" style="margin-top:0;">
+        <button class="primary-btn done-btn">오늘 정리함</button>
+        <button class="secondary-btn reset-btn">초기화</button>
+        <button class="secondary-btn del-btn">삭제</button>
+      </div>
     `;
-    row.querySelector("button").onclick = () => {
+    row.querySelector(".done-btn").onclick = () => {
       item.lastDate = getTodayStr();
+      saveData();
+      renderGrooming();
+    };
+    row.querySelector(".reset-btn").onclick = () => {
+      if (!confirm(`"${item.name}"의 마지막 정리 기록을 초기화할까요?`)) return;
+      item.lastDate = "";
+      saveData();
+      renderGrooming();
+    };
+    row.querySelector(".del-btn").onclick = () => {
+      if (!confirm(`"${item.name}" 항목을 삭제할까요?`)) return;
+      state.bodycare.grooming.splice(idx, 1);
       saveData();
       renderGrooming();
     };
     container.appendChild(row);
   });
+}
+
+document.getElementById("grooming-add-btn").onclick = () => {
+  const inp = document.getElementById("grooming-add-input");
+  const name = inp.value.trim();
+  if (!name) return;
+  state.bodycare.grooming.push({ id: `g_${Date.now()}`, name, lastDate: "" });
+  inp.value = "";
+  saveData();
+  renderGrooming();
+};
+
+function drawWeightChart() {
+  const pts = [...state.bodycare.dietLogs]
+    .filter(e => e.weight !== "" && !isNaN(Number(e.weight)))
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(-14)
+    .map(e => ({ label: e.date.slice(5), value: Number(e.weight) }));
+
+  if (pts.length === 0) {
+    drawLineChart("weight-chart-canvas", [], 40, 70, "#3b5b4f", "kg");
+    return;
+  }
+  const vals = pts.map(p => p.value);
+  const minW = Math.floor(Math.min(...vals) - 1);
+  const maxW = Math.ceil(Math.max(...vals) + 1);
+  drawLineChart("weight-chart-canvas", pts, minW, maxW, "#3b5b4f", "kg");
 }
 
 function renderDietLogs() {
@@ -662,6 +913,7 @@ function renderDietLogs() {
         state.bodycare.dietLogs.splice(idx, 1);
         saveData();
         renderDietLogs();
+        drawWeightChart();
       }
     };
     list.appendChild(div);
@@ -686,14 +938,19 @@ document.getElementById("diet-save-btn").onclick = () => {
   document.getElementById("diet-memo").value = "";
   saveData();
   renderDietLogs();
+  drawWeightChart();
 };
 
-// 1분마다 바디케어 타이머 자동 갱신
 setInterval(() => {
   if (document.getElementById("page-bodycare")?.classList.contains("active")) {
     renderTimers();
   }
 }, 60000);
+
+window.addEventListener("resize", () => {
+  if (document.getElementById("page-mental")?.classList.contains("active")) drawMoodChart();
+  if (document.getElementById("page-bodycare")?.classList.contains("active")) drawWeightChart();
+});
 
 // ==========================================
 // 6. 공통: 5초 카운트다운 초기화 모달 + JSON 백업

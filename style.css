@@ -92,14 +92,15 @@ body {
 .card-value { font-size: 1.4rem; }
 .card-sub { font-size: 0.8rem; color: var(--primary); }
 
-/* 버튼 & 입력 (체크박스는 width: 100%에서 제외) */
-input:not([type="checkbox"]), textarea {
+/* 버튼 & 입력 */
+input:not([type="checkbox"]):not([type="range"]), textarea, select {
   width: 100%;
   padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: 10px;
   font-size: 0.95rem;
   background: #fafaf8;
+  color: var(--text);
 }
 input[type="checkbox"] {
   width: 18px;
@@ -107,6 +108,12 @@ input[type="checkbox"] {
   flex-shrink: 0;
   cursor: pointer;
   accent-color: var(--primary);
+}
+input[type="range"] {
+  width: 100%;
+  margin: 8px 0 4px;
+  accent-color: var(--primary);
+  cursor: pointer;
 }
 .input-row { margin: 10px 0; display: flex; flex-direction: column; gap: 6px; }
 .add-row { display: flex; gap: 8px; margin-bottom: 12px; }
@@ -124,6 +131,8 @@ input[type="checkbox"] {
 .danger-btn { background: var(--danger); color: #fff; }
 .danger-btn:disabled { background: #e0b4b4; cursor: not-allowed; }
 .danger-outline-btn { background: transparent; border: 1px solid var(--danger); color: var(--danger); font-size: 0.85rem; }
+.order-btn { padding: 4px 8px; font-size: 0.78rem; background: #ecece6; border: none; border-radius: 6px; cursor: pointer; }
+.order-btn:disabled { opacity: 0.35; cursor: not-allowed; }
 .full-width { width: 100%; margin: 12px 0; }
 
 /* 만다라트 */
@@ -155,7 +164,7 @@ input[type="checkbox"] {
 .calendar-weekdays, .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; text-align: center; }
 .calendar-weekdays { font-size: 0.8rem; color: var(--muted); margin-bottom: 8px; }
 .cal-day {
-  min-height: 56px;
+  min-height: 58px;
   border: 1px solid var(--border);
   border-radius: 10px;
   padding: 6px;
@@ -165,21 +174,50 @@ input[type="checkbox"] {
   align-items: flex-start;
   font-size: 0.82rem;
   background: #fff;
+  transition: background 0.12s ease, border-color 0.12s ease;
 }
 .cal-day.empty { background: transparent; border: none; cursor: default; }
+.cal-day.other-month { opacity: 0.45; background: #f3f3ef; color: #7a7a74; }
 .cal-day.has-note { border-color: var(--primary); }
 .cal-day.mood-1 { background: var(--mood-1); }
 .cal-day.mood-2 { background: var(--mood-2); }
 .cal-day.mood-3 { background: var(--mood-3); }
 .cal-day.mood-4 { background: var(--mood-4); }
 .cal-day.mood-5 { background: var(--mood-5); }
+.cal-day.selected {
+  background: #dcdcd6 !important;
+  border: 2px solid #55554f !important;
+  font-weight: 700;
+  opacity: 1 !important;
+}
 
-.mood-selector { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
-.mood-selector button { padding: 8px 12px; border: 1px solid var(--border); border-radius: 999px; background: #fff; cursor: pointer; }
-.mood-selector button.selected { border-color: var(--primary); background: #edf3f0; font-weight: 700; }
+/* 정신건강 슬라이더 & 약 복용 */
+.mood-slider-box {
+  background: #fafaf8;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+  margin: 12px 0;
+}
+.mood-score-badge { font-size: 1.15rem; color: var(--primary); }
+.slider-ticks { display: flex; justify-content: space-between; font-size: 0.78rem; color: var(--muted); }
+.sub-section {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+  margin: 14px 0;
+  background: #fafaf8;
+}
+.sub-section h4 { margin-bottom: 10px; font-size: 0.95rem; }
+.med-form-grid { display: grid; grid-template-columns: 1.1fr 1fr 1.6fr auto; gap: 8px; align-items: center; }
+.time-row { display: flex; gap: 6px; }
 .ai-box { margin-top: 12px; padding: 12px; background: #f3f6f4; border-radius: 10px; font-size: 0.9rem; }
 
-/* 리스트 & 비품 (왼쪽 정렬 + 가로 배치 보장) */
+/* 그래프 */
+.chart-wrap { width: 100%; overflow-x: auto; }
+.chart-wrap canvas { width: 100%; display: block; border-radius: 10px; background: #fafaf8; border: 1px solid var(--border); }
+
+/* 리스트 & 비품 */
 .clean-list, .inventory-list { list-style: none; display: flex; flex-direction: column; gap: 8px; }
 .list-item {
   display: flex;
@@ -188,7 +226,7 @@ input[type="checkbox"] {
   padding: 12px 14px;
   border: 1px solid var(--border);
   border-radius: 10px;
-  gap: 12px;
+  gap: 10px;
   text-align: left;
 }
 .list-item label {
@@ -201,16 +239,13 @@ input[type="checkbox"] {
   cursor: pointer;
   text-align: left;
 }
-.list-item label span {
-  white-space: normal;
-  word-break: keep-all;
-  text-align: left;
-}
+.list-item label span { white-space: normal; word-break: keep-all; text-align: left; }
 .list-item.checked span { text-decoration: line-through; color: var(--muted); }
+.item-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
 .inv-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
 .alert-card { background: var(--warning-bg); color: var(--warning-text); border-radius: var(--radius); padding: 14px 18px; margin-bottom: 16px; }
 .badge-low { background: var(--danger); color: #fff; padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; margin-left: 6px; }
-.qty-ctrl { display: flex; align-items: center; gap: 8px; }
+.qty-ctrl { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 
 /* 바디케어 */
 .timer-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
@@ -262,10 +297,9 @@ input[type="checkbox"] {
 .modal-box { background: var(--surface); border-radius: var(--radius); padding: 24px; max-width: 420px; width: 100%; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 
-/* 모바일 반응형 (아이폰 Safe Area + 7개 탭 가로 스크롤) */
+/* 모바일 반응형 */
 @media (max-width: 768px) {
   .app-shell { flex-direction: column; }
-
   .nav-bar {
     position: fixed;
     bottom: 0; left: 0; right: 0; top: auto;
@@ -280,7 +314,6 @@ input[type="checkbox"] {
     -webkit-backdrop-filter: blur(10px);
     z-index: 100;
   }
-
   .nav-brand, .nav-footer { display: none; }
   .nav-links {
     flex-direction: row;
@@ -291,20 +324,12 @@ input[type="checkbox"] {
     -webkit-overflow-scrolling: touch;
   }
   .nav-links::-webkit-scrollbar { display: none; }
-  .nav-btn {
-    text-align: center;
-    padding: 10px 12px;
-    font-size: 0.78rem;
-    flex: 0 0 auto;
-    white-space: nowrap;
-  }
-
+  .nav-btn { text-align: center; padding: 10px 12px; font-size: 0.78rem; flex: 0 0 auto; white-space: nowrap; }
   .main-content {
     padding-top: calc(20px + env(safe-area-inset-top));
     padding-left: calc(16px + env(safe-area-inset-left));
     padding-right: calc(16px + env(safe-area-inset-right));
     padding-bottom: calc(96px + env(safe-area-inset-bottom));
   }
-
-  .mandalart-layout, .split-layout, .diet-form-row { grid-template-columns: 1fr; }
+  .mandalart-layout, .split-layout, .diet-form-row, .med-form-grid { grid-template-columns: 1fr; }
 }
