@@ -333,3 +333,39 @@ input[type="range"] {
   }
   .mandalart-layout, .split-layout, .diet-form-row, .med-form-grid { grid-template-columns: 1fr; }
 }
+/* 일정관리 페이지 */
+.schedule-form-grid {
+  display: grid;
+  grid-template-columns: 140px 1fr auto;
+  gap: 8px;
+  align-items: center;
+}
+.cal-events {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  margin-top: 4px;
+}
+.cal-event-pill {
+  background: #edf3f0;
+  color: var(--primary);
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 2px 5px;
+  border-radius: 5px;
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+.cal-event-more {
+  font-size: 0.68rem;
+  color: var(--muted);
+  text-align: left;
+}
+
+@media (max-width: 768px) {
+  .schedule-form-grid { grid-template-columns: 1fr; }
+}

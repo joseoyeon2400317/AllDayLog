@@ -14,6 +14,8 @@ const firebaseConfig = {
   measurementId: "G-N6F1Q209M1"
 };
 
+
+
 const DOC_REF_PATH = ["users", "personal_2027"];
 let db = null;
 let useFirebase = Boolean(firebaseConfig.apiKey && firebaseConfig.projectId);
@@ -24,6 +26,9 @@ let useFirebase = Boolean(firebaseConfig.apiKey && firebaseConfig.projectId);
 function createDefaultData() {
   return {
     lastUpdated: "",
+
+    schedules: {}, // { "2027-01-05": [{ id, time: "14:30", title: "병원 예약" }] }
+    
     mandalart: {
       centerGoal: "2027 나만의 한 해",
       goals: Array.from({ length: 8 }, (_, i) => ({
@@ -59,6 +64,8 @@ function createDefaultData() {
       ],
       dietLogs: []
     }
+
+    
   };
 }
 
@@ -66,6 +73,8 @@ let state = createDefaultData();
 let currentYear = 2027;
 let annualMonth = 0;
 let mentalMonth = 0;
+let scheduleMonth = 0;
+let selectedScheduleDate = getTodayStr();
 let selectedAnnualDate = "2027-01-01";
 let selectedMentalDate = getTodayStr();
 let currentTempMeds = [];
@@ -130,7 +139,9 @@ function mergeWithDefaults(loaded) {
     timers: loaded?.bodycare?.timers || def.bodycare.timers,
     grooming: loaded?.bodycare?.grooming || def.bodycare.grooming,
     dietLogs: loaded?.bodycare?.dietLogs || []
+    
   };
+  merged.schedules = loaded?.schedules || {};
   return merged;
 }
 
@@ -185,6 +196,10 @@ function switchPage(pageName) {
   if (pageName === "home") renderHome();
   if (pageName === "mental") { renderMentalCalendar(); drawMoodChart(); }
   if (pageName === "bodycare") { renderBodycare(); }
+  if (pageName === "schedule") {
+  renderScheduleCalendar();
+  renderScheduleDayList();
+}
 }
 
 document.querySelectorAll(".nav-btn").forEach(btn => {
@@ -208,6 +223,8 @@ function renderAll() {
   renderOutingList();
   renderInventory();
   renderBodycare();
+  renderScheduleCalendar();
+  renderScheduleDayList();
 }
 
 // [페이지 0] 홈
@@ -239,6 +256,9 @@ function renderHome() {
 
   const runningTimers = state.bodycare.timers.filter(t => t.running).length;
   document.getElementById("home-bodycare-status").textContent = `타이머 ${runningTimers}개 진행 중`;
+
+  const todaySchedules = state.schedules?.[getTodayStr()] || [];
+  document.getElementById("home-schedule-status").textContent = `${todaySchedules.length}건`;
 }
 
 // [페이지 1] 만다라트
@@ -996,6 +1016,113 @@ document.getElementById("backup-json-btn").onclick = () => {
   a.href = URL.createObjectURL(blob);
   a.download = `AllDayLog-backup-${getTodayStr()}.json`;
   a.click();
+};
+
+// ==========================================
+// [페이지 7] 일정관리
+// ==========================================
+function sortSchedules(arr) {
+  return [...arr].sort((a, b) => {
+    if (!a.time && !b.time) return 0;
+    if (!a.time) return -1; // 종일(시간 미입력)을 맨 위로
+    if (!b.time) return 1;
+    return a.time.localeCompare(b.time);
+  });
+}
+
+function renderScheduleCalendar() {
+  document.getElementById("schedule-month-label").textContent = `${currentYear}년 ${scheduleMonth + 1}월`;
+  buildCalendar("schedule-calendar", currentYear, scheduleMonth, true, (btn, dateStr) => {
+    const events = state.schedules?.[dateStr] || [];
+    if (events.length > 0) {
+      const sorted = sortSchedules(events);
+      const wrap = document.createElement("div");
+      wrap.className = "cal-events";
+      sorted.slice(0, 2).forEach(ev => {
+        const pill = document.createElement("div");
+        pill.className = "cal-event-pill";
+        pill.textContent = ev.time ? `${ev.time} ${ev.title}` : ev.title;
+        wrap.appendChild(pill);
+      });
+      if (sorted.length > 2) {
+        const more = document.createElement("div");
+        more.className = "cal-event-more";
+        more.textContent = `+${sorted.length - 2}건 더`;
+        wrap.appendChild(more);
+      }
+      btn.appendChild(wrap);
+    }
+    if (dateStr === selectedScheduleDate) btn.classList.add("selected");
+    btn.addEventListener("click", () => {
+      selectedScheduleDate = dateStr;
+      renderScheduleCalendar();
+      renderScheduleDayList();
+    });
+  });
+}
+
+function renderScheduleDayList() {
+  document.getElementById("schedule-selected-date").textContent = `${selectedScheduleDate} 일정`;
+  const ul = document.getElementById("schedule-day-list");
+  ul.innerHTML = "";
+  const events = sortSchedules(state.schedules?.[selectedScheduleDate] || []);
+  if (events.length === 0) {
+    ul.innerHTML = `<li class="subtitle" style="font-size:0.88rem;">등록된 일정이 없습니다.</li>`;
+    return;
+  }
+  events.forEach(ev => {
+    const li = document.createElement("li");
+    li.className = "list-item";
+    li.innerHTML = `
+      <div>
+        <strong>${ev.title}</strong>
+        <div class="subtitle">${ev.time ? `시간: ${ev.time}` : "시간 미지정 (종일)"}</div>
+      </div>
+      <button type="button" class="secondary-btn" style="padding:4px 8px;">삭제</button>
+    `;
+    li.querySelector("button").onclick = () => {
+      const list = state.schedules[selectedScheduleDate] || [];
+      const idx = list.findIndex(item => item.id === ev.id);
+      if (idx > -1) {
+        list.splice(idx, 1);
+        if (list.length === 0) delete state.schedules[selectedScheduleDate];
+        saveData();
+        renderScheduleCalendar();
+        renderScheduleDayList();
+      }
+    };
+    ul.appendChild(li);
+  });
+}
+
+document.getElementById("schedule-prev-month").onclick = () => {
+  if (scheduleMonth > 0) { scheduleMonth--; renderScheduleCalendar(); }
+};
+document.getElementById("schedule-next-month").onclick = () => {
+  if (scheduleMonth < 11) { scheduleMonth++; renderScheduleCalendar(); }
+};
+document.getElementById("schedule-add-btn").onclick = () => {
+  const titleInp = document.getElementById("schedule-title");
+  const timeInp = document.getElementById("schedule-time");
+  const title = titleInp.value.trim();
+  const time = timeInp.value;
+  if (!title) {
+    alert("일정 내용을 입력해 주세요.");
+    return;
+  }
+  if (!state.schedules[selectedScheduleDate]) {
+    state.schedules[selectedScheduleDate] = [];
+  }
+  state.schedules[selectedScheduleDate].push({
+    id: Date.now(),
+    time,
+    title
+  });
+  titleInp.value = "";
+  timeInp.value = "";
+  saveData();
+  renderScheduleCalendar();
+  renderScheduleDayList();
 };
 
 // 앱 시작
