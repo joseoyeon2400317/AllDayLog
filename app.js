@@ -459,31 +459,99 @@ function buildCalendar(containerId, year, month, showAdjacentDays, dayCallback) 
   }
 }
 
-// [페이지 2] 연간기록
+// [페이지 2] 연간기록 (업적 리스트 개별 추가/삭제)
+function getAnnualNoteList(dateStr) {
+  const raw = state.annualNotes[dateStr];
+  if (!raw) return [];
+  // 기존 단일 문자열 기록이 있으면 배열로 자동 변환 (데이터 보존)
+  if (typeof raw === "string") {
+    return [{ id: `legacy_${dateStr}`, text: raw }];
+  }
+  return Array.isArray(raw) ? raw : [];
+}
+
+function renderAnnualDayList() {
+  const ul = document.getElementById("annual-day-list");
+  if (!ul) return;
+  ul.innerHTML = "";
+
+  const notes = getAnnualNoteList(selectedAnnualDate);
+  if (notes.length === 0) {
+    ul.innerHTML = `<li class="subtitle" style="font-size:0.88rem;">아직 기록된 업적이 없습니다.</li>`;
+    return;
+  }
+
+  notes.forEach((item, idx) => {
+    const li = document.createElement("li");
+    li.className = "list-item";
+    li.innerHTML = `
+      <span>- ${item.text}</span>
+      <button type="button" class="secondary-btn" style="padding:4px 8px;">삭제</button>
+    `;
+    li.querySelector("button").onclick = () => {
+      const list = [...getAnnualNoteList(selectedAnnualDate)];
+      list.splice(idx, 1);
+      if (list.length === 0) {
+        delete state.annualNotes[selectedAnnualDate];
+      } else {
+        state.annualNotes[selectedAnnualDate] = list;
+      }
+      saveData();
+      renderAnnualCalendar();
+      renderAnnualDayList();
+    };
+    ul.appendChild(li);
+  });
+}
+
 function renderAnnualCalendar() {
   document.getElementById("annual-month-label").textContent = `${currentYear}년 ${annualMonth + 1}월`;
   buildCalendar("annual-calendar", currentYear, annualMonth, false, (btn, dateStr) => {
     if (dateStr === selectedAnnualDate) btn.classList.add("selected");
-    if (state.annualNotes[dateStr]) {
+    const notes = getAnnualNoteList(dateStr);
+    if (notes.length > 0) {
       btn.classList.add("has-note");
-      btn.innerHTML += `<small>📝</small>`;
+      btn.innerHTML += `<small>📝 ${notes.length}</small>`;
     }
     btn.addEventListener("click", () => {
       selectedAnnualDate = dateStr;
       renderAnnualCalendar();
       document.getElementById("annual-selected-date").textContent = `${dateStr} 기록`;
-      document.getElementById("annual-day-text").value = state.annualNotes[dateStr] || "";
       document.getElementById("annual-day-editor").classList.remove("hidden");
+      renderAnnualDayList();
     });
   });
 }
-document.getElementById("annual-prev-month").onclick = () => { if (annualMonth > 0) { annualMonth--; renderAnnualCalendar(); } };
-document.getElementById("annual-next-month").onclick = () => { if (annualMonth < 11) { annualMonth++; renderAnnualCalendar(); } };
-document.getElementById("annual-day-save").onclick = () => {
-  state.annualNotes[selectedAnnualDate] = document.getElementById("annual-day-text").value.trim();
+
+document.getElementById("annual-prev-month").onclick = () => {
+  if (annualMonth > 0) { annualMonth--; renderAnnualCalendar(); }
+};
+document.getElementById("annual-next-month").onclick = () => {
+  if (annualMonth < 11) { annualMonth++; renderAnnualCalendar(); }
+};
+
+function addAnnualNote() {
+  const inp = document.getElementById("annual-day-input");
+  const text = inp.value.trim();
+  if (!text) return;
+
+  const list = [...getAnnualNoteList(selectedAnnualDate)];
+  list.push({ id: Date.now(), text });
+  state.annualNotes[selectedAnnualDate] = list;
+
+  inp.value = "";
   saveData();
   renderAnnualCalendar();
-};
+  renderAnnualDayList();
+}
+
+document.getElementById("annual-day-add").onclick = addAnnualNote;
+document.getElementById("annual-day-input").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    addAnnualNote();
+  }
+});
 
 function renderWeeklyTodos() {
   const ul = document.getElementById("weekly-todo-list");

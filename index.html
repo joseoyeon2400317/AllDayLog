@@ -133,8 +133,12 @@
         </div>
         <div id="annual-day-editor" class="card editor-card hidden">
           <h3 id="annual-selected-date">날짜 기록</h3>
-          <textarea id="annual-day-text" rows="3" placeholder="이 날의 일정이나 연간 기록을 적어보세요."></textarea>
-          <button id="annual-day-save" class="primary-btn" style="margin-top:8px;">저장</button>
+          <p class="subtitle" style="margin-bottom: 10px;">그날의 업적이나 한 일을 하나씩 추가하세요.</p>
+          <div class="add-row">
+            <input id="annual-day-input" type="text" placeholder="예: 트위터 청소기 확장프로그램 만듦" />
+            <button id="annual-day-add" type="button" class="primary-btn">추가</button>
+          </div>
+          <ul id="annual-day-list" class="clean-list"></ul>
         </div>
       </section>
 
